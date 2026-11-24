@@ -3,6 +3,7 @@ package com.example.myapplication.weightlifting
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,7 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -165,6 +167,30 @@ object WeightLiftingStorage {
         sb.appendLine("Grand Total Sets: $grandTotal")
         return sb.toString().trimEnd()
     }
+
+    fun exportLatestDaysCsv(context: Context, maxDays: Int = 10): String {
+        return exportLatestDaysCsv(getAllEntries(context), maxDays)
+    }
+}
+
+/**
+ * Exports a list of exercise day entries into comma-separated lines.
+ * Filters for days with recorded activities (totalSets > 0) and takes up to [maxDays] (latest days).
+ * Format per day: date,pushups,situps,squats,curls
+ */
+fun exportLatestDaysCsv(entries: List<ExerciseDayEntry>, maxDays: Int = 10): String {
+    val activeEntries = entries
+        .filter { it.totalSets > 0 }
+        .sortedByDescending { it.date }
+        .take(maxDays)
+
+    if (activeEntries.isEmpty()) {
+        return "No exercise entries to export."
+    }
+
+    return activeEntries.joinToString("\n") { entry ->
+        "${entry.date},${entry.pushups},${entry.situps},${entry.squats},${entry.curls}"
+    }
 }
 
 private val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
@@ -202,6 +228,7 @@ fun WeightLiftingTrackerScreen(
 
     var historyText by remember { mutableStateOf("") }
     var saveMessage by remember { mutableStateOf("") }
+    var showExportDialog by remember { mutableStateOf(false) }
 
     // Load entry whenever date changes
     fun loadForDate(date: String) {
@@ -442,17 +469,30 @@ fun WeightLiftingTrackerScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                Button(
-                    onClick = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        val clip = ClipData.newPlainText("Exercise History", historyText)
-                        clipboard.setPrimaryClip(clip)
-                        Toast.makeText(context, "Copied history to clipboard!", Toast.LENGTH_SHORT).show()
-                    },
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("📋 Copy History to Clipboard")
+                    Button(
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            val clip = ClipData.newPlainText("Exercise History", historyText)
+                            clipboard.setPrimaryClip(clip)
+                            Toast.makeText(context, "Copied history to clipboard!", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
+                    ) {
+                        Text("📋 Copy History", fontSize = 12.sp)
+                    }
+
+                    Button(
+                        onClick = { showExportDialog = true },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
+                    ) {
+                        Text("📤 Export 10 Days CSV", fontSize = 12.sp)
+                    }
                 }
 
                 // Copyable text container
@@ -482,6 +522,78 @@ fun WeightLiftingTrackerScreen(
                     }
                 }
             }
+        }
+
+        if (showExportDialog) {
+            val exportText = remember(historyText) {
+                WeightLiftingStorage.exportLatestDaysCsv(context, 10)
+            }
+            AlertDialog(
+                onDismissRequest = { showExportDialog = false },
+                title = { Text("Export Latest 10 Days (CSV)") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Format: date, pushups, situps, squats, curls (1 line per day)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(180.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(8.dp)
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                SelectionContainer {
+                                    Text(
+                                        text = exportText,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                val clip = ClipData.newPlainText("Lifting Export (CSV)", exportText)
+                                clipboard?.setPrimaryClip(clip)
+                                Toast.makeText(context, "CSV export copied to clipboard!", Toast.LENGTH_SHORT).show()
+                            }
+                        ) {
+                            Text("Copy")
+                        }
+                        Button(
+                            onClick = {
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    putExtra(Intent.EXTRA_TEXT, exportText)
+                                    type = "text/plain"
+                                }
+                                val shareIntent = Intent.createChooser(sendIntent, "Share Lifting CSV Export")
+                                context.startActivity(shareIntent)
+                            }
+                        ) {
+                            Text("Share")
+                        }
+                    }
+                },
+                dismissButton = {
+                    OutlinedButton(onClick = { showExportDialog = false }) {
+                        Text("Close")
+                    }
+                }
+            )
         }
     }
 }
