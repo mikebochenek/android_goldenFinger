@@ -2,9 +2,17 @@ package com.example.myapplication.jogging
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class JoggingTrackerTest {
+
+    @Before
+    fun setUp() {
+        JoggingTrackerManager.updateState { JoggingTrackerManager.JoggingState() }
+    }
 
     @Test
     fun joggingSession_uniqueIdGeneration() {
@@ -53,13 +61,124 @@ class JoggingTrackerTest {
     }
 
     @Test
+    fun joggingSession_copy_preservesAndModifiesFields() {
+        val original = JoggingSession(
+            id = "test-id-copy",
+            startTimeMs = 1000L,
+            endTimeMs = 2000L,
+            durationMs = 1000L,
+            distanceMeters = 500f,
+            elevationGainMeters = 10f,
+            finishReason = "Completed"
+        )
+        val copied = original.copy(distanceMeters = 1000f, finishReason = "User Stopped")
+
+        assertEquals("test-id-copy", copied.id)
+        assertEquals(1000L, copied.startTimeMs)
+        assertEquals(2000L, copied.endTimeMs)
+        assertEquals(1000L, copied.durationMs)
+        assertEquals(1000f, copied.distanceMeters, 0.001f)
+        assertEquals(10f, copied.elevationGainMeters, 0.001f)
+        assertEquals("User Stopped", copied.finishReason)
+    }
+
+    @Test
+    fun formatDuration_zeroMilliseconds_returnsZeroTime() {
+        assertEquals("00:00:00", formatDuration(0L))
+    }
+
+    @Test
+    fun formatDuration_subMinute_formatsSeconds() {
+        assertEquals("00:00:45", formatDuration(45000L))
+    }
+
+    @Test
+    fun formatDuration_multiMinute_formatsMinutesAndSeconds() {
+        assertEquals("00:12:34", formatDuration(754000L))
+    }
+
+    @Test
+    fun formatDuration_multiHour_formatsHoursMinutesSeconds() {
+        assertEquals("02:15:30", formatDuration(8130000L))
+    }
+
+    @Test
+    fun formatDistance_underOneKilometer_returnsMeters() {
+        assertEquals("0 m", formatDistance(0f))
+        assertEquals("500 m", formatDistance(500f))
+        assertEquals("999 m", formatDistance(999f))
+    }
+
+    @Test
+    fun formatDistance_exactOneKilometer_returnsKm() {
+        assertEquals("1.00 km", formatDistance(1000f))
+    }
+
+    @Test
+    fun formatDistance_overOneKilometer_returnsKmWithTwoDecimals() {
+        assertEquals("5.43 km", formatDistance(5430f))
+    }
+
+    @Test
+    fun formatPace_shortDistance_returnsDashPlaceholder() {
+        assertEquals("--:-- /km", formatPace(20f, 10000L))
+        assertEquals("--:-- /km", formatPace(0f, 10000L))
+    }
+
+    @Test
+    fun formatPace_shortDuration_returnsDashPlaceholder() {
+        assertEquals("--:-- /km", formatPace(100f, 4999L))
+    }
+
+    @Test
+    fun formatPace_excessiveDuration_returnsDashPlaceholder() {
+        // 50 meters in 3600000 ms = 1200 minutes/km > 99 minutes/km limit
+        assertEquals("--:-- /km", formatPace(50f, 3600000L))
+    }
+
+    @Test
+    fun formatPace_validRun_calculatesCorrectPace() {
+        // 5000m (5km) in 25 min (1500000ms) = 5'00" /km
+        assertEquals("5'00\" /km", formatPace(5000f, 1500000L))
+        // 1000m (1km) in 5 min 30 sec (330000ms) = 5'30" /km
+        assertEquals("5'30\" /km", formatPace(1000f, 330000L))
+    }
+
+    @Test
+    fun formatSpeed_shortDuration_returnsZeroKmH() {
+        assertEquals("0.0 km/h", formatSpeed(500f, 999L))
+    }
+
+    @Test
+    fun formatSpeed_validRun_calculatesCorrectSpeed() {
+        // 10000m in 1 hr (3600000ms) = 10.0 km/h
+        assertEquals("10.0 km/h", formatSpeed(10000f, 3600000L))
+        // 5000m in 15 min (900000ms) = 20.0 km/h
+        assertEquals("20.0 km/h", formatSpeed(5000f, 900000L))
+    }
+
+    @Test
+    fun formatElevation_roundsToNearestMeterWithPlusSign() {
+        assertEquals("+0 m", formatElevation(0f))
+        assertEquals("+16 m", formatElevation(15.6f))
+        assertEquals("+10 m", formatElevation(10.2f))
+    }
+
+    @Test
+    fun formatDate_correctFormat() {
+        val timestamp = 1716208496000L
+        val formatted = formatDate(timestamp)
+        assertTrue(formatted.contains("2024"))
+    }
+
+    @Test
     fun formatEuropeanDate_correctFormat() {
         // Timestamp for 2024-05-20 12:34:56 UTC/local
         val timestamp = 1716208496000L
         val formatted = formatEuropeanDate(timestamp)
         // Format should match dd/MM/yyyy HH:mm:ss
         val regex = Regex("""\d{2}/\d{2}/\d{4} \d{2}:\d{2}:\d{2}""")
-        org.junit.Assert.assertTrue("Date should match European format dd/MM/yyyy HH:mm:ss", regex.matches(formatted))
+        assertTrue("Date should match European format dd/MM/yyyy HH:mm:ss", regex.matches(formatted))
     }
 
     @Test
@@ -80,19 +199,37 @@ class JoggingTrackerTest {
         assertEquals(1, exportedLine.lines().size)
 
         // Check European date format presence
-        org.junit.Assert.assertTrue(exportedLine.contains("Date: "))
-        org.junit.Assert.assertTrue(exportedLine.contains("Run Time: 01:00:00"))
-        org.junit.Assert.assertTrue(exportedLine.contains("Distance: 10.00 km"))
-        org.junit.Assert.assertTrue(exportedLine.contains("Elevation Gain: +150 m"))
-        org.junit.Assert.assertTrue(exportedLine.contains("Pace: "))
-        org.junit.Assert.assertTrue(exportedLine.contains("Speed: 10.0 km/h"))
-        org.junit.Assert.assertTrue(exportedLine.contains("Reason: Completed"))
-        org.junit.Assert.assertTrue(exportedLine.contains("ID: export-session-123"))
-        org.junit.Assert.assertTrue(exportedLine.contains("StartMs: 1716208496000"))
-        org.junit.Assert.assertTrue(exportedLine.contains("EndMs: 1716212096000"))
-        org.junit.Assert.assertTrue(exportedLine.contains("DurationMs: 3600000"))
-        org.junit.Assert.assertTrue(exportedLine.contains("DistanceMeters: 10000.0"))
-        org.junit.Assert.assertTrue(exportedLine.contains("ElevationMeters: 150.0"))
+        assertTrue(exportedLine.contains("Date: "))
+        assertTrue(exportedLine.contains("Run Time: 01:00:00"))
+        assertTrue(exportedLine.contains("Distance: 10.00 km"))
+        assertTrue(exportedLine.contains("Elevation Gain: +150 m"))
+        assertTrue(exportedLine.contains("Pace: "))
+        assertTrue(exportedLine.contains("Speed: 10.0 km/h"))
+        assertTrue(exportedLine.contains("Reason: Completed"))
+        assertTrue(exportedLine.contains("ID: export-session-123"))
+        assertTrue(exportedLine.contains("StartMs: 1716208496000"))
+        assertTrue(exportedLine.contains("EndMs: 1716212096000"))
+        assertTrue(exportedLine.contains("DurationMs: 3600000"))
+        assertTrue(exportedLine.contains("DistanceMeters: 10000.0"))
+        assertTrue(exportedLine.contains("ElevationMeters: 150.0"))
+    }
+
+    @Test
+    fun exportSessionToLine_replacesNewlinesInReasonWithSpaces() {
+        val session = JoggingSession(
+            id = "session-multiline-reason",
+            startTimeMs = 1000000000000L,
+            endTimeMs = 1000001000000L,
+            durationMs = 1000000L,
+            distanceMeters = 2000f,
+            elevationGainMeters = 20f,
+            finishReason = "Reason Line 1\nReason Line 2\n"
+        )
+
+        val exportedLine = exportSessionToLine(session)
+
+        assertEquals(1, exportedLine.lines().size)
+        assertTrue(exportedLine.contains("Reason: Reason Line 1 Reason Line 2"))
     }
 
     @Test
@@ -120,13 +257,46 @@ class JoggingTrackerTest {
         val lines = exportedText.lines()
 
         assertEquals(2, lines.size)
-        org.junit.Assert.assertTrue(lines[0].contains("ID: session-1"))
-        org.junit.Assert.assertTrue(lines[1].contains("ID: session-2"))
+        assertTrue(lines[0].contains("ID: session-1"))
+        assertTrue(lines[1].contains("ID: session-2"))
     }
 
     @Test
     fun exportSessions_emptyList() {
         val exportedText = exportSessions(emptyList())
         assertEquals("No jogging sessions to export.", exportedText)
+    }
+
+    @Test
+    fun joggingTrackerManager_initialState_isDefault() {
+        val state = JoggingTrackerManager.state.value
+        assertEquals(false, state.isTracking)
+        assertEquals(0L, state.startTimeMs)
+        assertEquals(0L, state.elapsedTimeMs)
+        assertEquals(0f, state.distanceMeters, 0.001f)
+        assertEquals(0f, state.elevationGainMeters, 0.001f)
+        assertNull(state.finishReason)
+    }
+
+    @Test
+    fun joggingTrackerManager_updateState_modifiesStateCorrectly() {
+        JoggingTrackerManager.updateState { currentState ->
+            currentState.copy(
+                isTracking = true,
+                startTimeMs = 1000L,
+                elapsedTimeMs = 60000L,
+                distanceMeters = 250f,
+                elevationGainMeters = 15f,
+                finishReason = "In Progress"
+            )
+        }
+
+        val updatedState = JoggingTrackerManager.state.value
+        assertEquals(true, updatedState.isTracking)
+        assertEquals(1000L, updatedState.startTimeMs)
+        assertEquals(60000L, updatedState.elapsedTimeMs)
+        assertEquals(250f, updatedState.distanceMeters, 0.001f)
+        assertEquals(15f, updatedState.elevationGainMeters, 0.001f)
+        assertEquals("In Progress", updatedState.finishReason)
     }
 }
