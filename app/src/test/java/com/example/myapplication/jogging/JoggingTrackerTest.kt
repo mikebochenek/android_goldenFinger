@@ -1,6 +1,7 @@
 package com.example.myapplication.jogging
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -298,5 +299,88 @@ class JoggingTrackerTest {
         assertEquals(250f, updatedState.distanceMeters, 0.001f)
         assertEquals(15f, updatedState.elevationGainMeters, 0.001f)
         assertEquals("In Progress", updatedState.finishReason)
+    }
+
+    // GPS & Mobile Network Unavailability / Signal Handling Tests
+
+    @Test
+    fun shouldAcceptLocationAccuracy_highAccuracy_returnsTrue() {
+        assertTrue(shouldAcceptLocationAccuracy(hasAccuracy = true, accuracy = 10f))
+    }
+
+    @Test
+    fun shouldAcceptLocationAccuracy_exactThreshold_returnsTrue() {
+        assertTrue(shouldAcceptLocationAccuracy(hasAccuracy = true, accuracy = 50f))
+    }
+
+    @Test
+    fun shouldAcceptLocationAccuracy_degradedGpsOrCellularTriangulation_returnsFalse() {
+        // When GPS signal is lost or degraded (e.g. accuracy > 50m due to poor cellular/GPS fix), update is rejected
+        assertFalse(shouldAcceptLocationAccuracy(hasAccuracy = true, accuracy = 80f))
+    }
+
+    @Test
+    fun shouldAcceptLocationAccuracy_noAccuracyReported_returnsTrue() {
+        assertTrue(shouldAcceptLocationAccuracy(hasAccuracy = false, accuracy = 0f))
+    }
+
+    @Test
+    fun isValidDistanceDelta_normalRunDistance_returnsTrue() {
+        assertTrue(isValidDistanceDelta(5f))
+    }
+
+    @Test
+    fun isValidDistanceDelta_stationaryGpsJitter_returnsFalse() {
+        // Ignores micro GPS drift/jitter (< 0.5m) when user is standing still
+        assertFalse(isValidDistanceDelta(0.2f))
+    }
+
+    @Test
+    fun isValidDistanceDelta_unrealisticGpsJumpDueToSignalLoss_returnsFalse() {
+        // Rejects unrealistic location jumps (> 300m) caused by temporary GPS/network signal drop & re-fix
+        assertFalse(isValidDistanceDelta(500f))
+    }
+
+    @Test
+    fun isValidElevationDelta_validUphillGain_returnsTrue() {
+        assertTrue(isValidElevationDelta(2.5))
+    }
+
+    @Test
+    fun isValidElevationDelta_subHalfMeterNoise_returnsFalse() {
+        assertFalse(isValidElevationDelta(0.2))
+    }
+
+    @Test
+    fun isValidElevationDelta_erraticAltitudeSpike_returnsFalse() {
+        // Filters out erratic altitude spikes (> 20m per update) when GPS altitude lock is degraded
+        assertFalse(isValidElevationDelta(50.0))
+    }
+
+    @Test
+    fun selectLocationProvider_mobileNetworkUnavailable_usesStandaloneGps() {
+        // In cellular dead zones with no mobile network signal (isNetworkEnabled = false), standalone GPS hardware is selected
+        val provider = selectLocationProvider(isGpsEnabled = true, isNetworkEnabled = false)
+        assertEquals("gps", provider)
+    }
+
+    @Test
+    fun selectLocationProvider_gpsUnavailable_usesNetworkProvider() {
+        // Indoors/underground without GPS fix (isGpsEnabled = false), falls back to network provider
+        val provider = selectLocationProvider(isGpsEnabled = false, isNetworkEnabled = true)
+        assertEquals("network", provider)
+    }
+
+    @Test
+    fun selectLocationProvider_bothProvidersEnabled_prefersGps() {
+        val provider = selectLocationProvider(isGpsEnabled = true, isNetworkEnabled = true)
+        assertEquals("gps", provider)
+    }
+
+    @Test
+    fun selectLocationProvider_bothProvidersUnavailable_returnsNull() {
+        // Total signal/provider loss (both GPS and Mobile network disabled or unavailable)
+        val provider = selectLocationProvider(isGpsEnabled = false, isNetworkEnabled = false)
+        assertNull(provider)
     }
 }

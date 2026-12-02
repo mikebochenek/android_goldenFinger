@@ -338,10 +338,11 @@ class JoggingService : Service() {
                 processNewLocation(location)
             }
             systemLocationListener = listener
-            if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 1f, listener)
-            } else if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2000L, 1f, listener)
+            val isGps = lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
+            val isNet = lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+            val provider = selectLocationProvider(isGpsEnabled = isGps, isNetworkEnabled = isNet)
+            if (provider != null) {
+                lm.requestLocationUpdates(provider, 2000L, 1f, listener)
             }
         } catch (e: Exception) {
             e.printStackTrace()
@@ -349,12 +350,12 @@ class JoggingService : Service() {
     }
 
     private fun processNewLocation(location: Location) {
-        if (location.hasAccuracy() && location.accuracy > 50f) return
+        if (!shouldAcceptLocationAccuracy(location.hasAccuracy(), location.accuracy)) return
 
         val prev = lastLocation
         if (prev != null) {
             val distance = prev.distanceTo(location)
-            if (distance in 0.5f..300f) {
+            if (isValidDistanceDelta(distance)) {
                 JoggingTrackerManager.updateState { state ->
                     val newDist = state.distanceMeters + distance
                     updateNotification(newDist, state.elapsedTimeMs)
@@ -369,8 +370,7 @@ class JoggingService : Service() {
             val prevAlt = lastAltitude
             if (prevAlt != null) {
                 val diff = alt - prevAlt
-                // Filter out GPS altitude noise (changes between 0.5m and 20m per update)
-                if (diff in 0.5..20.0) {
+                if (isValidElevationDelta(diff)) {
                     elevationGain += diff.toFloat()
                     JoggingTrackerManager.updateState { state ->
                         state.copy(elevationGainMeters = elevationGain)
@@ -464,6 +464,27 @@ class JoggingService : Service() {
     override fun onDestroy() {
         serviceScope.cancel()
         super.onDestroy()
+    }
+}
+
+// Location Signal & Provider Validation Helpers
+fun shouldAcceptLocationAccuracy(hasAccuracy: Boolean, accuracy: Float): Boolean {
+    return !hasAccuracy || accuracy <= 50f
+}
+
+fun isValidDistanceDelta(distanceMeters: Float): Boolean {
+    return distanceMeters in 0.5f..300f
+}
+
+fun isValidElevationDelta(altDiff: Double): Boolean {
+    return altDiff in 0.5..20.0
+}
+
+fun selectLocationProvider(isGpsEnabled: Boolean, isNetworkEnabled: Boolean): String? {
+    return when {
+        isGpsEnabled -> LocationManager.GPS_PROVIDER
+        isNetworkEnabled -> LocationManager.NETWORK_PROVIDER
+        else -> null
     }
 }
 
