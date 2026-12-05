@@ -7,6 +7,8 @@
 - **🏋️ Lifting Tracker**: A workout logger to track strength exercises, sets, reps, and lifted weights.
 - **🔒 Fingerprint Debugger**: A biometric authentication demo showcasing AndroidX Biometric API integration (TEE / StrongBox), app launch counting, and scan success/failure statistics.
 
+It was 100% vibe coded using Gemini & Android Studio 2026.
+
 ---
 
 ## How to Build the App
