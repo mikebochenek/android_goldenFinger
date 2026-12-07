@@ -43,6 +43,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.fragment.app.FragmentActivity
 import com.example.myapplication.jogging.JoggingTrackerScreen
+import com.example.myapplication.opengl.OpenGLDemoCard
 import com.example.myapplication.weightlifting.WeightLiftingTrackerScreen
 import com.example.myapplication.ui.theme.MyApplicationTheme
 
@@ -146,20 +147,28 @@ fun FingerprintDemoScreen(launchCount: Int, modifier: Modifier = Modifier) {
     var failCount by remember { mutableStateOf(prefs.getInt("fail_count", 0)) }
 
     val packageInfo = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
-        } else {
-            @Suppress("DEPRECATION")
-            context.packageManager.getPackageInfo(context.packageName, 0)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageInfo(context.packageName, 0)
+            }
+        } catch (e: Exception) {
+            null
         }
     }
     
-    val versionName = packageInfo.versionName ?: "Unknown"
-    val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        packageInfo.longVersionCode
+    val versionName = packageInfo?.versionName ?: "1.0.0"
+    val versionCode = if (packageInfo != null) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            packageInfo.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            packageInfo.versionCode.toLong()
+        }
     } else {
-        @Suppress("DEPRECATION")
-        packageInfo.versionCode.toLong()
+        1L
     }
 
     Column(
@@ -175,6 +184,10 @@ fun FingerprintDemoScreen(launchCount: Int, modifier: Modifier = Modifier) {
         )
         
         Text(text = "Launch Count: $launchCount | Version: $versionName | Build: $versionCode")
+
+        HorizontalDivider()
+
+        OpenGLDemoCard(modifier = Modifier.fillMaxWidth())
 
         HorizontalDivider()
 
