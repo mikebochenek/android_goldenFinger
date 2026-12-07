@@ -9,13 +9,19 @@ class OpenGLSpinningObjectTest {
     @Test
     fun testGLShapeValues() {
         val shapes = GLShape.entries
-        assertEquals(3, shapes.size)
+        assertEquals(6, shapes.size)
         assertEquals(GLShape.CUBE, shapes[0])
         assertEquals("Cube", shapes[0].label)
         assertEquals(GLShape.PYRAMID, shapes[1])
         assertEquals("Pyramid", shapes[1].label)
         assertEquals(GLShape.DIAMOND, shapes[2])
         assertEquals("Diamond", shapes[2].label)
+        assertEquals(GLShape.TORUS_KNOT, shapes[3])
+        assertEquals("Torus Knot", shapes[3].label)
+        assertEquals(GLShape.SPHERE, shapes[4])
+        assertEquals("Sphere", shapes[4].label)
+        assertEquals(GLShape.TEAPOT, shapes[5])
+        assertEquals("Teapot", shapes[5].label)
     }
 
     @Test
@@ -25,15 +31,15 @@ class OpenGLSpinningObjectTest {
         assertFalse(renderer.isPaused)
         assertEquals(1.0f, renderer.speedMultiplier, 0.001f)
 
-        renderer.currentShape = GLShape.PYRAMID
+        renderer.currentShape = GLShape.TORUS_KNOT
         renderer.isPaused = true
         renderer.speedMultiplier = 2.0f
 
-        assertEquals(GLShape.PYRAMID, renderer.currentShape)
+        assertEquals(GLShape.TORUS_KNOT, renderer.currentShape)
         assertEquals(true, renderer.isPaused)
         assertEquals(2.0f, renderer.speedMultiplier, 0.001f)
 
         renderer.resetRotation()
-        assertEquals(GLShape.PYRAMID, renderer.currentShape)
+        assertEquals(GLShape.TORUS_KNOT, renderer.currentShape)
     }
 }

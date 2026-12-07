@@ -6,14 +6,18 @@ import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.ViewGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -39,6 +43,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -52,7 +58,10 @@ import javax.microedition.khronos.opengles.GL10
 enum class GLShape(val label: String) {
     CUBE("Cube"),
     PYRAMID("Pyramid"),
-    DIAMOND("Diamond")
+    DIAMOND("Diamond"),
+    TORUS_KNOT("Torus Knot"),
+    SPHERE("Sphere"),
+    TEAPOT("Teapot")
 }
 
 /**
@@ -68,7 +77,7 @@ class MeshData(
 
 /**
  * OpenGL ES 2.0 Renderer that handles 3D object transformation matrices, lighting shaders,
- * continuous time-based spin animation, and interactive touch rotation.
+ * continuous time-based spin animation, complex mesh rendering, and interactive touch rotation.
  */
 class SpinningObjectRenderer : GLSurfaceView.Renderer {
     @Volatile var currentShape: GLShape = GLShape.CUBE
@@ -98,6 +107,9 @@ class SpinningObjectRenderer : GLSurfaceView.Renderer {
     private lateinit var cubeMesh: MeshData
     private lateinit var pyramidMesh: MeshData
     private lateinit var diamondMesh: MeshData
+    private lateinit var torusKnotMesh: MeshData
+    private lateinit var sphereMesh: MeshData
+    private lateinit var teapotMesh: MeshData
 
     fun addTouchRotation(dx: Float, dy: Float) {
         touchAngleY += dx
@@ -156,6 +168,9 @@ class SpinningObjectRenderer : GLSurfaceView.Renderer {
         cubeMesh = createCubeMeshData()
         pyramidMesh = createPyramidMeshData()
         diamondMesh = createDiamondMeshData()
+        torusKnotMesh = createTorusKnotMeshData()
+        sphereMesh = createSphereMeshData()
+        teapotMesh = createTeapotMeshData()
 
         lastTimeMs = SystemClock.uptimeMillis()
     }
@@ -195,6 +210,9 @@ class SpinningObjectRenderer : GLSurfaceView.Renderer {
             GLShape.CUBE -> cubeMesh
             GLShape.PYRAMID -> pyramidMesh
             GLShape.DIAMOND -> diamondMesh
+            GLShape.TORUS_KNOT -> torusKnotMesh
+            GLShape.SPHERE -> sphereMesh
+            GLShape.TEAPOT -> teapotMesh
         }
 
         GLES20.glEnableVertexAttribArray(positionHandle)
@@ -275,7 +293,8 @@ class SpinningGLSurfaceView(context: Context, val renderer: SpinningObjectRender
 }
 
 /**
- * Jetpack Compose Card component embedding the interactive 3D OpenGL view alongside shape and speed controls.
+ * Jetpack Compose Card component embedding the interactive 3D OpenGL view alongside shape, speed,
+ * and full screen toggling controls.
  */
 @Composable
 fun OpenGLDemoCard(modifier: Modifier = Modifier) {
@@ -283,6 +302,7 @@ fun OpenGLDemoCard(modifier: Modifier = Modifier) {
     var selectedShape by remember { mutableStateOf(GLShape.CUBE) }
     var isPaused by remember { mutableStateOf(false) }
     var speedMultiplier by remember { mutableFloatStateOf(1.0f) }
+    var isFullScreen by remember { mutableStateOf(false) }
 
     val renderer = remember { SpinningObjectRenderer() }
     val glSurfaceView = remember(context) { SpinningGLSurfaceView(context, renderer) }
@@ -295,6 +315,133 @@ fun OpenGLDemoCard(modifier: Modifier = Modifier) {
         glSurfaceView.onResume()
         onDispose {
             glSurfaceView.onPause()
+        }
+    }
+
+    // Full Screen Mode Overlay Dialog
+    if (isFullScreen) {
+        Dialog(
+            onDismissRequest = { isFullScreen = false },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF090B10))
+            ) {
+                // Full Screen OpenGL Render Surface
+                AndroidView(
+                    factory = {
+                        (glSurfaceView.parent as? ViewGroup)?.removeView(glSurfaceView)
+                        glSurfaceView
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                // Top Bar Controls Overlay
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color.Black.copy(alpha = 0.65f))
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .align(Alignment.TopCenter),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "3D OpenGL Visualizer (Full Screen)",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = "Touch & drag anywhere to rotate 3D mesh",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontSize = 11.sp,
+                            color = Color.LightGray
+                        )
+                    }
+
+                    Button(
+                        onClick = { isFullScreen = false },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Text("✕ Exit Fullscreen")
+                    }
+                }
+
+                // Bottom Bar Controls Overlay
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color.Black.copy(alpha = 0.75f))
+                        .padding(16.dp)
+                        .align(Alignment.BottomCenter),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Shape: ",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(GLShape.entries) { shape ->
+                                FilterChip(
+                                    selected = selectedShape == shape,
+                                    onClick = { selectedShape = shape },
+                                    label = { Text(shape.label) }
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { isPaused = !isPaused },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isPaused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+                                )
+                            ) {
+                                Text(if (isPaused) "▶ Play" else "⏸ Pause")
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    speedMultiplier = when (speedMultiplier) {
+                                        1.0f -> 2.0f
+                                        2.0f -> 0.5f
+                                        else -> 1.0f
+                                    }
+                                }
+                            ) {
+                                Text("${speedMultiplier}x", color = Color.White)
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = { renderer.resetRotation() }
+                        ) {
+                            Text("↺ Reset", color = Color.White)
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -314,50 +461,78 @@ fun OpenGLDemoCard(modifier: Modifier = Modifier) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "3D OpenGL Visualizer",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "Drag to rotate in 3D",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Column {
+                    Text(
+                        text = "3D OpenGL Visualizer",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Drag to rotate in 3D",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Button(
+                    onClick = { isFullScreen = true },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                ) {
+                    Text("⛶ Fullscreen")
+                }
             }
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(220.dp)
+                    .height(230.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color(0xFF141722))
             ) {
-                AndroidView(
-                    factory = { glSurfaceView },
-                    modifier = Modifier.matchParentSize()
-                )
+                if (!isFullScreen) {
+                    AndroidView(
+                        factory = {
+                            (glSurfaceView.parent as? ViewGroup)?.removeView(glSurfaceView)
+                            glSurfaceView
+                        },
+                        modifier = Modifier.matchParentSize()
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier.matchParentSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "OpenGL View Active in Fullscreen Mode",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.LightGray
+                        )
+                    }
+                }
             }
 
-            // Shape Selector Row
+            // Scrollable Shape Selector Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Shape:",
+                    text = "Shape: ",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold
                 )
-                GLShape.entries.forEach { shape ->
-                    FilterChip(
-                        selected = selectedShape == shape,
-                        onClick = { selectedShape = shape },
-                        label = { Text(shape.label) }
-                    )
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(GLShape.entries) { shape ->
+                        FilterChip(
+                            selected = selectedShape == shape,
+                            onClick = { selectedShape = shape },
+                            label = { Text(shape.label) }
+                        )
+                    }
                 }
             }
 
@@ -442,6 +617,26 @@ private fun computeNormal(p0: FloatArray, p1: FloatArray, p2: FloatArray): Float
         nz /= length
     }
     return floatArrayOf(nx, ny, nz)
+}
+
+private fun hsvToRgb(hue: Float, saturation: Float, value: Float): FloatArray {
+    val h = (hue % 360f) / 60f
+    val c = value * saturation
+    val x = c * (1f - kotlin.math.abs(h % 2f - 1f))
+    val m = value - c
+
+    var r = 0f
+    var g = 0f
+    var b = 0f
+    when (h.toInt()) {
+        0 -> { r = c; g = x; b = 0f }
+        1 -> { r = x; g = c; b = 0f }
+        2 -> { r = 0f; g = c; b = x }
+        3 -> { r = 0f; g = x; b = c }
+        4 -> { r = x; g = 0f; b = c }
+        else -> { r = c; g = 0f; b = x }
+    }
+    return floatArrayOf(r + m, g + m, b + m)
 }
 
 private fun createCubeMeshData(): MeshData {
@@ -624,5 +819,316 @@ private fun createDiamondMeshData(): MeshData {
         normalBuffer = floatBufferOf(normals),
         indexBuffer = shortBufferOf(indices),
         indexCount = indices.size
+    )
+}
+
+private fun createTorusKnotMeshData(): MeshData {
+    val segments = 80
+    val sides = 8
+    val tubeRadius = 0.22f
+    val knotScale = 0.38f
+
+    val totalVerts = (segments + 1) * (sides + 1)
+    val positions = FloatArray(totalVerts * 3)
+    val colors = FloatArray(totalVerts * 4)
+    val normals = FloatArray(totalVerts * 3)
+
+    var vIndex = 0
+    for (i in 0..segments) {
+        val u = (i.toFloat() / segments) * 2f * Math.PI.toFloat()
+
+        val cx = knotScale * (kotlin.math.sin(u) + 2f * kotlin.math.sin(2f * u))
+        val cy = knotScale * (kotlin.math.cos(u) - 2f * kotlin.math.cos(2f * u))
+        val cz = knotScale * (-kotlin.math.sin(3f * u))
+
+        val dx = knotScale * (kotlin.math.cos(u) + 4f * kotlin.math.cos(2f * u))
+        val dy = knotScale * (-kotlin.math.sin(u) + 4f * kotlin.math.sin(2f * u))
+        val dz = knotScale * (-3f * kotlin.math.cos(3f * u))
+
+        var tx = dx
+        var ty = dy
+        var tz = dz
+        val tLen = kotlin.math.sqrt(tx * tx + ty * ty + tz * tz)
+        if (tLen > 0.0001f) { tx /= tLen; ty /= tLen; tz /= tLen }
+
+        var nx = -ty
+        var ny = tx
+        var nz = 0f
+        val nLen = kotlin.math.sqrt(nx * nx + ny * ny + nz * nz)
+        if (nLen < 0.0001f) { nx = 1f; ny = 0f; nz = 0f } else { nx /= nLen; ny /= nLen }
+
+        val bx = ty * nz - tz * ny
+        val by = tz * nx - tx * nz
+        val bz = tx * ny - ty * nx
+
+        val hue = (i.toFloat() / segments) * 360f
+        val rgb = hsvToRgb(hue, 0.85f, 1.0f)
+
+        for (j in 0..sides) {
+            val v = (j.toFloat() / sides) * 2f * Math.PI.toFloat()
+            val cosV = kotlin.math.cos(v)
+            val sinV = kotlin.math.sin(v)
+
+            val px = cx + tubeRadius * (cosV * nx + sinV * bx)
+            val py = cy + tubeRadius * (cosV * ny + sinV * by)
+            val pz = cz + tubeRadius * (cosV * nz + sinV * bz)
+
+            val normX = cosV * nx + sinV * bx
+            val normY = cosV * ny + sinV * by
+            val normZ = cosV * nz + sinV * bz
+
+            positions[vIndex * 3] = px
+            positions[vIndex * 3 + 1] = py
+            positions[vIndex * 3 + 2] = pz
+
+            colors[vIndex * 4] = rgb[0]
+            colors[vIndex * 4 + 1] = rgb[1]
+            colors[vIndex * 4 + 2] = rgb[2]
+            colors[vIndex * 4 + 3] = 1.0f
+
+            normals[vIndex * 3] = normX
+            normals[vIndex * 3 + 1] = normY
+            normals[vIndex * 3 + 2] = normZ
+
+            vIndex++
+        }
+    }
+
+    val indicesList = mutableListOf<Short>()
+    for (i in 0 until segments) {
+        for (j in 0 until sides) {
+            val current = (i * (sides + 1) + j).toShort()
+            val next = (i * (sides + 1) + j + 1).toShort()
+            val bottomCurrent = ((i + 1) * (sides + 1) + j).toShort()
+            val bottomNext = ((i + 1) * (sides + 1) + j + 1).toShort()
+
+            indicesList.add(current)
+            indicesList.add(bottomCurrent)
+            indicesList.add(next)
+
+            indicesList.add(next)
+            indicesList.add(bottomCurrent)
+            indicesList.add(bottomNext)
+        }
+    }
+
+    val indices = indicesList.toShortArray()
+    return MeshData(
+        vertexBuffer = floatBufferOf(positions),
+        colorBuffer = floatBufferOf(colors),
+        normalBuffer = floatBufferOf(normals),
+        indexBuffer = shortBufferOf(indices),
+        indexCount = indices.size
+    )
+}
+
+private fun createSphereMeshData(): MeshData {
+    val stacks = 20
+    val slices = 20
+    val radius = 1.15f
+
+    val totalVerts = (stacks + 1) * (slices + 1)
+    val positions = FloatArray(totalVerts * 3)
+    val colors = FloatArray(totalVerts * 4)
+    val normals = FloatArray(totalVerts * 3)
+
+    var vIndex = 0
+    for (i in 0..stacks) {
+        val phi = (i.toFloat() / stacks) * Math.PI.toFloat()
+        val sinPhi = kotlin.math.sin(phi)
+        val cosPhi = kotlin.math.cos(phi)
+
+        for (j in 0..slices) {
+            val theta = (j.toFloat() / slices) * 2f * Math.PI.toFloat()
+            val sinTheta = kotlin.math.sin(theta)
+            val cosTheta = kotlin.math.cos(theta)
+
+            val nx = sinPhi * cosTheta
+            val ny = cosPhi
+            val nz = sinPhi * sinTheta
+
+            positions[vIndex * 3] = radius * nx
+            positions[vIndex * 3 + 1] = radius * ny
+            positions[vIndex * 3 + 2] = radius * nz
+
+            normals[vIndex * 3] = nx
+            normals[vIndex * 3 + 1] = ny
+            normals[vIndex * 3 + 2] = nz
+
+            val r = 0.2f + 0.7f * (nx + 1f) / 2f
+            val g = 0.3f + 0.7f * (ny + 1f) / 2f
+            val b = 0.5f + 0.5f * (nz + 1f) / 2f
+            colors[vIndex * 4] = r
+            colors[vIndex * 4 + 1] = g
+            colors[vIndex * 4 + 2] = b
+            colors[vIndex * 4 + 3] = 1.0f
+
+            vIndex++
+        }
+    }
+
+    val indicesList = mutableListOf<Short>()
+    for (i in 0 until stacks) {
+        for (j in 0 until slices) {
+            val first = (i * (slices + 1) + j).toShort()
+            val second = (first + slices + 1).toShort()
+
+            indicesList.add(first)
+            indicesList.add(second)
+            indicesList.add((first + 1).toShort())
+
+            indicesList.add((first + 1).toShort())
+            indicesList.add(second)
+            indicesList.add((second + 1).toShort())
+        }
+    }
+
+    val indices = indicesList.toShortArray()
+    return MeshData(
+        vertexBuffer = floatBufferOf(positions),
+        colorBuffer = floatBufferOf(colors),
+        normalBuffer = floatBufferOf(normals),
+        indexBuffer = shortBufferOf(indices),
+        indexCount = indices.size
+    )
+}
+
+private fun createTeapotMeshData(): MeshData {
+    val objData = """
+        v -0.3 0.6 0.0
+        v -0.6 0.8 0.0
+        v -0.8 0.6 0.0
+        v -0.6 0.2 0.0
+        v -0.4 0.1 0.0
+        v 0.0 0.8 0.0
+        v 0.2 1.0 0.0
+        v -0.2 1.0 0.0
+        v 0.6 0.4 0.0
+        v 0.9 0.5 0.0
+        v 0.8 0.2 0.0
+        v 0.5 0.1 0.0
+        v 0.0 -0.8 0.0
+        v -0.6 -0.6 0.0
+        v 0.6 -0.6 0.0
+        v 0.0 0.0 0.8
+        v 0.0 0.0 -0.8
+        v -0.5 0.3 0.5
+        v 0.5 0.3 0.5
+        v -0.5 -0.3 0.5
+        v 0.5 -0.3 0.5
+        v -0.5 0.3 -0.5
+        v 0.5 0.3 -0.5
+        v -0.5 -0.3 -0.5
+        v 0.5 -0.3 -0.5
+        v 0.0 1.2 0.0
+        v 0.0 -0.9 0.0
+
+        f 6 26 7
+        f 6 7 8
+        f 6 8 26
+        f 1 2 3
+        f 1 3 4
+        f 1 4 5
+        f 9 10 11
+        f 9 11 12
+        f 6 18 19
+        f 6 19 9
+        f 9 21 20
+        f 9 20 13
+        f 13 20 14
+        f 13 14 1
+        f 1 18 6
+        f 6 22 23
+        f 6 23 9
+        f 9 25 24
+        f 9 24 13
+        f 13 24 14
+        f 13 14 1
+        f 1 22 6
+        f 18 20 21
+        f 18 21 19
+        f 22 24 25
+        f 22 25 23
+        f 14 27 15
+        f 13 27 14
+        f 15 27 13
+    """.trimIndent()
+
+    return parseObjString(objData)
+}
+
+private fun parseObjString(objText: String): MeshData {
+    val tempPositions = mutableListOf<FloatArray>()
+    val tempNormals = mutableListOf<FloatArray>()
+
+    val outPositions = mutableListOf<Float>()
+    val outColors = mutableListOf<Float>()
+    val outNormals = mutableListOf<Float>()
+    val outIndices = mutableListOf<Short>()
+
+    var vertexCounter: Short = 0
+
+    objText.lineSequence().forEach { rawLine ->
+        val line = rawLine.trim()
+        if (line.startsWith("v ")) {
+            val parts = line.split("\\s+".toRegex())
+            if (parts.size >= 4) {
+                tempPositions.add(floatArrayOf(parts[1].toFloat(), parts[2].toFloat(), parts[3].toFloat()))
+            }
+        } else if (line.startsWith("vn ")) {
+            val parts = line.split("\\s+".toRegex())
+            if (parts.size >= 4) {
+                tempNormals.add(floatArrayOf(parts[1].toFloat(), parts[2].toFloat(), parts[3].toFloat()))
+            }
+        } else if (line.startsWith("f ")) {
+            val parts = line.split("\\s+".toRegex()).drop(1)
+            val faceVerts = parts.map { p ->
+                val sub = p.split("/")
+                val vIdx = sub[0].toInt().let { if (it < 0) tempPositions.size + it else it - 1 }
+                val vnIdx = if (sub.size >= 3 && sub[2].isNotEmpty()) {
+                    sub[2].toInt().let { if (it < 0) tempNormals.size + it else it - 1 }
+                } else -1
+                vIdx to vnIdx
+            }
+
+            for (i in 1 until faceVerts.size - 1) {
+                val v0 = faceVerts[0]
+                val v1 = faceVerts[i]
+                val v2 = faceVerts[i + 1]
+
+                if (v0.first in tempPositions.indices && v1.first in tempPositions.indices && v2.first in tempPositions.indices) {
+                    val p0 = tempPositions[v0.first]
+                    val p1 = tempPositions[v1.first]
+                    val p2 = tempPositions[v2.first]
+
+                    val autoNorm = if (v0.second in tempNormals.indices) {
+                        tempNormals[v0.second]
+                    } else {
+                        computeNormal(p0, p1, p2)
+                    }
+
+                    listOf(p0, p1, p2).forEach { p ->
+                        outPositions.add(p[0]); outPositions.add(p[1]); outPositions.add(p[2])
+                        outColors.add(0.3f + 0.6f * (p[0] + 1f) / 2f)
+                        outColors.add(0.4f + 0.5f * (p[1] + 1f) / 2f)
+                        outColors.add(0.8f + 0.2f * (p[2] + 1f) / 2f)
+                        outColors.add(1.0f)
+
+                        outNormals.add(autoNorm[0]); outNormals.add(autoNorm[1]); outNormals.add(autoNorm[2])
+
+                        outIndices.add(vertexCounter)
+                        vertexCounter = (vertexCounter + 1).toShort()
+                    }
+                }
+            }
+        }
+    }
+
+    return MeshData(
+        vertexBuffer = floatBufferOf(outPositions.toFloatArray()),
+        colorBuffer = floatBufferOf(outColors.toFloatArray()),
+        normalBuffer = floatBufferOf(outNormals.toFloatArray()),
+        indexBuffer = shortBufferOf(outIndices.toShortArray()),
+        indexCount = outIndices.size
     )
 }
