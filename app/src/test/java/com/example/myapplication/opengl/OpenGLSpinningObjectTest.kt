@@ -42,4 +42,37 @@ class OpenGLSpinningObjectTest {
         renderer.resetRotation()
         assertEquals(GLShape.TORUS_KNOT, renderer.currentShape)
     }
+
+    @Test
+    fun testSpeedMultiplierCyclingAndFormatting() {
+        var speed = 1.0f
+        assertEquals("1x", formatSpeed(speed))
+
+        speed = getNextSpeedMultiplier(speed)
+        assertEquals(1.5f, speed, 0.001f)
+        assertEquals("1.5x", formatSpeed(speed))
+
+        speed = getNextSpeedMultiplier(speed)
+        assertEquals(2.0f, speed, 0.001f)
+        assertEquals("2x", formatSpeed(speed))
+
+        speed = getNextSpeedMultiplier(speed)
+        assertEquals(3.0f, speed, 0.001f)
+        assertEquals("3x", formatSpeed(speed))
+
+        speed = getNextSpeedMultiplier(speed)
+        assertEquals(5.0f, speed, 0.001f)
+        assertEquals("5x", formatSpeed(speed))
+
+        speed = getNextSpeedMultiplier(speed)
+        assertEquals(0.25f, speed, 0.001f)
+        assertEquals("0.25x", formatSpeed(speed))
+
+        speed = getNextSpeedMultiplier(speed)
+        assertEquals(0.5f, speed, 0.001f)
+        assertEquals("0.5x", formatSpeed(speed))
+
+        speed = getNextSpeedMultiplier(speed)
+        assertEquals(1.0f, speed, 0.001f)
+    }
 }

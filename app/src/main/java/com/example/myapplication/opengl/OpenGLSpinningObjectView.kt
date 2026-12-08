@@ -423,14 +423,10 @@ fun OpenGLDemoCard(modifier: Modifier = Modifier) {
 
                             OutlinedButton(
                                 onClick = {
-                                    speedMultiplier = when (speedMultiplier) {
-                                        1.0f -> 2.0f
-                                        2.0f -> 0.5f
-                                        else -> 1.0f
-                                    }
+                                    speedMultiplier = getNextSpeedMultiplier(speedMultiplier)
                                 }
                             ) {
-                                Text("${speedMultiplier}x", color = Color.White)
+                                Text(formatSpeed(speedMultiplier), color = Color.White)
                             }
                         }
 
@@ -554,14 +550,10 @@ fun OpenGLDemoCard(modifier: Modifier = Modifier) {
 
                     OutlinedButton(
                         onClick = {
-                            speedMultiplier = when (speedMultiplier) {
-                                1.0f -> 2.0f
-                                2.0f -> 0.5f
-                                else -> 1.0f
-                            }
+                            speedMultiplier = getNextSpeedMultiplier(speedMultiplier)
                         }
                     ) {
-                        Text("${speedMultiplier}x")
+                        Text(formatSpeed(speedMultiplier))
                     }
                 }
 
@@ -573,6 +565,22 @@ fun OpenGLDemoCard(modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+// Speed helper functions
+
+fun getNextSpeedMultiplier(current: Float): Float {
+    val speeds = listOf(0.25f, 0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 5.0f)
+    val currentIndex = speeds.indexOfFirst { kotlin.math.abs(it - current) < 0.01f }
+    return if (currentIndex >= 0 && currentIndex < speeds.size - 1) {
+        speeds[currentIndex + 1]
+    } else {
+        speeds[0]
+    }
+}
+
+fun formatSpeed(speed: Float): String {
+    return if (speed % 1.0f == 0f) "${speed.toInt()}x" else "${speed}x"
 }
 
 // Mesh creation helper functions
