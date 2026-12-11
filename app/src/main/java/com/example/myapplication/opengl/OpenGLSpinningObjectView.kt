@@ -292,6 +292,68 @@ class SpinningGLSurfaceView(context: Context, val renderer: SpinningObjectRender
     }
 }
 
+@Composable
+private fun ShapeSelectorRow(selectedShape: GLShape, onShapeSelected: (GLShape) -> Unit) {
+    // Scrollable Shape Selector Row
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "Shape: ",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            items(GLShape.entries) { shape ->
+                FilterChip(
+                    selected = selectedShape == shape,
+                    onClick = { onShapeSelected(shape) },
+                    label = { Text(shape.label) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ControlButtonsRow(
+    isPaused: Boolean,
+    speedMultiplier: Float,
+    onTogglePause: () -> Unit,
+    onCycleSpeed: () -> Unit,
+    onReset: () -> Unit,
+    isDarkText: Boolean = false
+) {
+    // Controls Row (Pause/Play, Speed, Reset)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Button(
+                onClick = onTogglePause,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isPaused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+                )
+            ) {
+                Text(if (isPaused) "▶ Play" else "⏸ Pause")
+            }
+
+            OutlinedButton(onClick = onCycleSpeed) {
+                Text(formatSpeed(speedMultiplier), color = if (isDarkText) Color.White else MaterialTheme.colorScheme.onSurface)
+            }
+        }
+
+        OutlinedButton(onClick = onReset) {
+            Text("↺ Reset", color = if (isDarkText) Color.White else MaterialTheme.colorScheme.onSurface)
+        }
+    }
+}
+
 /**
  * Jetpack Compose Card component embedding the interactive 3D OpenGL view alongside shape, speed,
  * and full screen toggling controls.
@@ -383,59 +445,15 @@ fun OpenGLDemoCard(modifier: Modifier = Modifier) {
                         .align(Alignment.BottomCenter),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Shape: ",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            items(GLShape.entries) { shape ->
-                                FilterChip(
-                                    selected = selectedShape == shape,
-                                    onClick = { selectedShape = shape },
-                                    label = { Text(shape.label) }
-                                )
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = { isPaused = !isPaused },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isPaused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
-                                )
-                            ) {
-                                Text(if (isPaused) "▶ Play" else "⏸ Pause")
-                            }
-
-                            OutlinedButton(
-                                onClick = {
-                                    speedMultiplier = getNextSpeedMultiplier(speedMultiplier)
-                                }
-                            ) {
-                                Text(formatSpeed(speedMultiplier), color = Color.White)
-                            }
-                        }
-
-                        OutlinedButton(
-                            onClick = { renderer.resetRotation() }
-                        ) {
-                            Text("↺ Reset", color = Color.White)
-                        }
-                    }
+                    ShapeSelectorRow(selectedShape = selectedShape, onShapeSelected = { selectedShape = it })
+                    ControlButtonsRow(
+                        isPaused = isPaused,
+                        speedMultiplier = speedMultiplier,
+                        onTogglePause = { isPaused = !isPaused },
+                        onCycleSpeed = { speedMultiplier = getNextSpeedMultiplier(speedMultiplier) },
+                        onReset = { renderer.resetRotation() },
+                        isDarkText = true
+                    )
                 }
             }
         }
@@ -509,60 +527,14 @@ fun OpenGLDemoCard(modifier: Modifier = Modifier) {
                 }
             }
 
-            // Scrollable Shape Selector Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Shape: ",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    items(GLShape.entries) { shape ->
-                        FilterChip(
-                            selected = selectedShape == shape,
-                            onClick = { selectedShape = shape },
-                            label = { Text(shape.label) }
-                        )
-                    }
-                }
-            }
-
-            // Controls Row (Pause/Play, Speed, Reset)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(
-                        onClick = { isPaused = !isPaused },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isPaused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
-                        )
-                    ) {
-                        Text(if (isPaused) "▶ Play" else "⏸ Pause")
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            speedMultiplier = getNextSpeedMultiplier(speedMultiplier)
-                        }
-                    ) {
-                        Text(formatSpeed(speedMultiplier))
-                    }
-                }
-
-                OutlinedButton(
-                    onClick = { renderer.resetRotation() }
-                ) {
-                    Text("↺ Reset")
-                }
-            }
+            ShapeSelectorRow(selectedShape = selectedShape, onShapeSelected = { selectedShape = it })
+            ControlButtonsRow(
+                isPaused = isPaused,
+                speedMultiplier = speedMultiplier,
+                onTogglePause = { isPaused = !isPaused },
+                onCycleSpeed = { speedMultiplier = getNextSpeedMultiplier(speedMultiplier) },
+                onReset = { renderer.resetRotation() }
+            )
         }
     }
 }
@@ -572,11 +544,7 @@ fun OpenGLDemoCard(modifier: Modifier = Modifier) {
 fun getNextSpeedMultiplier(current: Float): Float {
     val speeds = listOf(0.25f, 0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 5.0f)
     val currentIndex = speeds.indexOfFirst { kotlin.math.abs(it - current) < 0.01f }
-    return if (currentIndex >= 0 && currentIndex < speeds.size - 1) {
-        speeds[currentIndex + 1]
-    } else {
-        speeds[0]
-    }
+    return if (currentIndex >= 0 && currentIndex < speeds.size - 1) speeds[currentIndex + 1] else speeds[0]
 }
 
 fun formatSpeed(speed: Float): String {
@@ -585,45 +553,26 @@ fun formatSpeed(speed: Float): String {
 
 // Mesh creation helper functions
 
-private fun floatBufferOf(data: FloatArray): FloatBuffer {
-    return ByteBuffer.allocateDirect(data.size * 4)
-        .order(ByteOrder.nativeOrder())
-        .asFloatBuffer()
-        .apply {
-            put(data)
-            position(0)
-        }
-}
+private fun floatBufferOf(data: FloatArray): FloatBuffer =
+    ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
+        put(data)
+        position(0)
+    }
 
-private fun shortBufferOf(data: ShortArray): ShortBuffer {
-    return ByteBuffer.allocateDirect(data.size * 2)
-        .order(ByteOrder.nativeOrder())
-        .asShortBuffer()
-        .apply {
-            put(data)
-            position(0)
-        }
-}
+private fun shortBufferOf(data: ShortArray): ShortBuffer =
+    ByteBuffer.allocateDirect(data.size * 2).order(ByteOrder.nativeOrder()).asShortBuffer().apply {
+        put(data)
+        position(0)
+    }
 
 private fun computeNormal(p0: FloatArray, p1: FloatArray, p2: FloatArray): FloatArray {
-    val ax = p1[0] - p0[0]
-    val ay = p1[1] - p0[1]
-    val az = p1[2] - p0[2]
-
-    val bx = p2[0] - p0[0]
-    val by = p2[1] - p0[1]
-    val bz = p2[2] - p0[2]
-
+    val ax = p1[0] - p0[0]; val ay = p1[1] - p0[1]; val az = p1[2] - p0[2]
+    val bx = p2[0] - p0[0]; val by = p2[1] - p0[1]; val bz = p2[2] - p0[2]
     var nx = ay * bz - az * by
     var ny = az * bx - ax * bz
     var nz = ax * by - ay * bx
-
     val length = kotlin.math.sqrt(nx * nx + ny * ny + nz * nz)
-    if (length > 0.0001f) {
-        nx /= length
-        ny /= length
-        nz /= length
-    }
+    if (length > 0.0001f) { nx /= length; ny /= length; nz /= length }
     return floatArrayOf(nx, ny, nz)
 }
 
@@ -632,17 +581,13 @@ private fun hsvToRgb(hue: Float, saturation: Float, value: Float): FloatArray {
     val c = value * saturation
     val x = c * (1f - kotlin.math.abs(h % 2f - 1f))
     val m = value - c
-
-    var r = 0f
-    var g = 0f
-    var b = 0f
-    when (h.toInt()) {
-        0 -> { r = c; g = x; b = 0f }
-        1 -> { r = x; g = c; b = 0f }
-        2 -> { r = 0f; g = c; b = x }
-        3 -> { r = 0f; g = x; b = c }
-        4 -> { r = x; g = 0f; b = c }
-        else -> { r = c; g = 0f; b = x }
+    val (r, g, b) = when (h.toInt()) {
+        0 -> Triple(c, x, 0f)
+        1 -> Triple(x, c, 0f)
+        2 -> Triple(0f, c, x)
+        3 -> Triple(0f, x, c)
+        4 -> Triple(x, 0f, c)
+        else -> Triple(c, 0f, x)
     }
     return floatArrayOf(r + m, g + m, b + m)
 }
@@ -677,10 +622,7 @@ private fun createCubeMeshData(): MeshData {
         val c = faceColors[f]
         for (v in 0 until 4) {
             val idx = (f * 4 + v) * 4
-            colors[idx] = c[0]
-            colors[idx + 1] = c[1]
-            colors[idx + 2] = c[2]
-            colors[idx + 3] = c[3]
+            colors[idx] = c[0]; colors[idx + 1] = c[1]; colors[idx + 2] = c[2]; colors[idx + 3] = c[3]
         }
     }
 
@@ -696,9 +638,7 @@ private fun createCubeMeshData(): MeshData {
 
         for (v in 0 until 4) {
             val nIdx = (vOffset + v) * 3
-            normals[nIdx] = norm[0]
-            normals[nIdx + 1] = norm[1]
-            normals[nIdx + 2] = norm[2]
+            normals[nIdx] = norm[0]; normals[nIdx + 1] = norm[1]; normals[nIdx + 2] = norm[2]
         }
 
         val iOffset = f * 6
@@ -719,48 +659,30 @@ private fun createCubeMeshData(): MeshData {
     )
 }
 
-private fun createPyramidMeshData(): MeshData {
-    val apex = floatArrayOf(0f, 1.25f, 0f)
-    val b0 = floatArrayOf(-1.0f, -1.0f,  1.0f)
-    val b1 = floatArrayOf( 1.0f, -1.0f,  1.0f)
-    val b2 = floatArrayOf( 1.0f, -1.0f, -1.0f)
-    val b3 = floatArrayOf(-1.0f, -1.0f, -1.0f)
-
-    val triangles = listOf(
-        Triple(apex, b0, b1) to floatArrayOf(1.0f, 0.3f, 0.35f, 1.0f),  // Front: Red
-        Triple(apex, b1, b2) to floatArrayOf(0.25f, 0.9f, 0.45f, 1.0f), // Right: Green
-        Triple(apex, b2, b3) to floatArrayOf(0.25f, 0.6f, 1.0f, 1.0f),  // Back: Blue
-        Triple(apex, b3, b0) to floatArrayOf(1.0f, 0.85f, 0.2f, 1.0f),  // Left: Yellow
-        Triple(b0, b3, b2) to floatArrayOf(0.75f, 0.35f, 0.95f, 1.0f),  // Bottom T1: Magenta
-        Triple(b0, b2, b1) to floatArrayOf(0.75f, 0.35f, 0.95f, 1.0f)   // Bottom T2: Magenta
-    )
-
-    val positions = FloatArray(triangles.size * 3 * 3)
-    val colors = FloatArray(triangles.size * 3 * 4)
-    val normals = FloatArray(triangles.size * 3 * 3)
+private fun createTriangleMesh(triangles: List<Pair<Triple<FloatArray, FloatArray, FloatArray>, FloatArray>>): MeshData {
+    val positions = FloatArray(triangles.size * 9)
+    val colors = FloatArray(triangles.size * 12)
+    val normals = FloatArray(triangles.size * 9)
     val indices = ShortArray(triangles.size * 3)
 
     triangles.forEachIndexed { t, (tri, col) ->
-        val (p0, p1, p2) = tri
-        val norm = computeNormal(p0, p1, p2)
+        val norm = computeNormal(tri.first, tri.second, tri.third)
+        listOf(tri.first, tri.second, tri.third).forEachIndexed { v, p ->
+            val idx = t * 3 + v
+            positions[idx * 3]     = p[0]
+            positions[idx * 3 + 1] = p[1]
+            positions[idx * 3 + 2] = p[2]
 
-        val verts = listOf(p0, p1, p2)
-        verts.forEachIndexed { v, p ->
-            val vIndex = t * 3 + v
-            positions[vIndex * 3] = p[0]
-            positions[vIndex * 3 + 1] = p[1]
-            positions[vIndex * 3 + 2] = p[2]
+            colors[idx * 4]     = col[0]
+            colors[idx * 4 + 1] = col[1]
+            colors[idx * 4 + 2] = col[2]
+            colors[idx * 4 + 3] = col[3]
 
-            colors[vIndex * 4] = col[0]
-            colors[vIndex * 4 + 1] = col[1]
-            colors[vIndex * 4 + 2] = col[2]
-            colors[vIndex * 4 + 3] = col[3]
+            normals[idx * 3]     = norm[0]
+            normals[idx * 3 + 1] = norm[1]
+            normals[idx * 3 + 2] = norm[2]
 
-            normals[vIndex * 3] = norm[0]
-            normals[vIndex * 3 + 1] = norm[1]
-            normals[vIndex * 3 + 2] = norm[2]
-
-            indices[vIndex] = vIndex.toShort()
+            indices[idx] = idx.toShort()
         }
     }
 
@@ -773,6 +695,25 @@ private fun createPyramidMeshData(): MeshData {
     )
 }
 
+private fun createPyramidMeshData(): MeshData {
+    val apex = floatArrayOf(0f, 1.25f, 0f)
+    val b0 = floatArrayOf(-1.0f, -1.0f,  1.0f)
+    val b1 = floatArrayOf( 1.0f, -1.0f,  1.0f)
+    val b2 = floatArrayOf( 1.0f, -1.0f, -1.0f)
+    val b3 = floatArrayOf(-1.0f, -1.0f, -1.0f)
+
+    return createTriangleMesh(
+        listOf(
+            Triple(apex, b0, b1) to floatArrayOf(1.0f, 0.3f, 0.35f, 1.0f),  // Front: Red
+            Triple(apex, b1, b2) to floatArrayOf(0.25f, 0.9f, 0.45f, 1.0f), // Right: Green
+            Triple(apex, b2, b3) to floatArrayOf(0.25f, 0.6f, 1.0f, 1.0f),  // Back: Blue
+            Triple(apex, b3, b0) to floatArrayOf(1.0f, 0.85f, 0.2f, 1.0f),  // Left: Yellow
+            Triple(b0, b3, b2) to floatArrayOf(0.75f, 0.35f, 0.95f, 1.0f),  // Bottom T1: Magenta
+            Triple(b0, b2, b1) to floatArrayOf(0.75f, 0.35f, 0.95f, 1.0f)   // Bottom T2: Magenta
+        )
+    )
+}
+
 private fun createDiamondMeshData(): MeshData {
     val top = floatArrayOf(0f, 1.35f, 0f)
     val bot = floatArrayOf(0f, -1.35f, 0f)
@@ -781,52 +722,17 @@ private fun createDiamondMeshData(): MeshData {
     val m2 = floatArrayOf( 1.0f, 0f, -1.0f)
     val m3 = floatArrayOf(-1.0f, 0f, -1.0f)
 
-    val triangles = listOf(
-        Triple(top, m0, m1) to floatArrayOf(0.1f, 0.85f, 1.0f, 1.0f),  // Top-Front: Cyan
-        Triple(top, m1, m2) to floatArrayOf(0.9f, 0.3f, 0.9f, 1.0f),   // Top-Right: Magenta
-        Triple(top, m2, m3) to floatArrayOf(0.3f, 0.95f, 0.4f, 1.0f),  // Top-Back: Green
-        Triple(top, m3, m0) to floatArrayOf(1.0f, 0.6f, 0.15f, 1.0f),  // Top-Left: Orange
-        Triple(bot, m1, m0) to floatArrayOf(0.65f, 0.35f, 1.0f, 1.0f), // Bot-Front: Purple
-        Triple(bot, m2, m1) to floatArrayOf(1.0f, 0.8f, 0.2f, 1.0f),   // Bot-Right: Gold
-        Triple(bot, m3, m2) to floatArrayOf(1.0f, 0.4f, 0.5f, 1.0f),   // Bot-Back: Coral
-        Triple(bot, m0, m3) to floatArrayOf(0.25f, 0.7f, 1.0f, 1.0f)   // Bot-Left: Sky Blue
-    )
-
-    val positions = FloatArray(triangles.size * 3 * 3)
-    val colors = FloatArray(triangles.size * 3 * 4)
-    val normals = FloatArray(triangles.size * 3 * 3)
-    val indices = ShortArray(triangles.size * 3)
-
-    triangles.forEachIndexed { t, (tri, col) ->
-        val (p0, p1, p2) = tri
-        val norm = computeNormal(p0, p1, p2)
-
-        val verts = listOf(p0, p1, p2)
-        verts.forEachIndexed { v, p ->
-            val vIndex = t * 3 + v
-            positions[vIndex * 3] = p[0]
-            positions[vIndex * 3 + 1] = p[1]
-            positions[vIndex * 3 + 2] = p[2]
-
-            colors[vIndex * 4] = col[0]
-            colors[vIndex * 4 + 1] = col[1]
-            colors[vIndex * 4 + 2] = col[2]
-            colors[vIndex * 4 + 3] = col[3]
-
-            normals[vIndex * 3] = norm[0]
-            normals[vIndex * 3 + 1] = norm[1]
-            normals[vIndex * 3 + 2] = norm[2]
-
-            indices[vIndex] = vIndex.toShort()
-        }
-    }
-
-    return MeshData(
-        vertexBuffer = floatBufferOf(positions),
-        colorBuffer = floatBufferOf(colors),
-        normalBuffer = floatBufferOf(normals),
-        indexBuffer = shortBufferOf(indices),
-        indexCount = indices.size
+    return createTriangleMesh(
+        listOf(
+            Triple(top, m0, m1) to floatArrayOf(0.1f, 0.85f, 1.0f, 1.0f),  // Top-Front: Cyan
+            Triple(top, m1, m2) to floatArrayOf(0.9f, 0.3f, 0.9f, 1.0f),   // Top-Right: Magenta
+            Triple(top, m2, m3) to floatArrayOf(0.3f, 0.95f, 0.4f, 1.0f),  // Top-Back: Green
+            Triple(top, m3, m0) to floatArrayOf(1.0f, 0.6f, 0.15f, 1.0f),  // Top-Left: Orange
+            Triple(bot, m1, m0) to floatArrayOf(0.65f, 0.35f, 1.0f, 1.0f), // Bot-Front: Purple
+            Triple(bot, m2, m1) to floatArrayOf(1.0f, 0.8f, 0.2f, 1.0f),   // Bot-Right: Gold
+            Triple(bot, m3, m2) to floatArrayOf(1.0f, 0.4f, 0.5f, 1.0f),   // Bot-Back: Coral
+            Triple(bot, m0, m3) to floatArrayOf(0.25f, 0.7f, 1.0f, 1.0f)   // Bot-Left: Sky Blue
+        )
     )
 }
 
@@ -853,15 +759,11 @@ private fun createTorusKnotMeshData(): MeshData {
         val dy = knotScale * (-kotlin.math.sin(u) + 4f * kotlin.math.sin(2f * u))
         val dz = knotScale * (-3f * kotlin.math.cos(3f * u))
 
-        var tx = dx
-        var ty = dy
-        var tz = dz
+        var tx = dx; var ty = dy; var tz = dz
         val tLen = kotlin.math.sqrt(tx * tx + ty * ty + tz * tz)
         if (tLen > 0.0001f) { tx /= tLen; ty /= tLen; tz /= tLen }
 
-        var nx = -ty
-        var ny = tx
-        var nz = 0f
+        var nx = -ty; var ny = tx; var nz = 0f
         val nLen = kotlin.math.sqrt(nx * nx + ny * ny + nz * nz)
         if (nLen < 0.0001f) { nx = 1f; ny = 0f; nz = 0f } else { nx /= nLen; ny /= nLen }
 
@@ -869,34 +771,25 @@ private fun createTorusKnotMeshData(): MeshData {
         val by = tz * nx - tx * nz
         val bz = tx * ny - ty * nx
 
-        val hue = (i.toFloat() / segments) * 360f
-        val rgb = hsvToRgb(hue, 0.85f, 1.0f)
+        val rgb = hsvToRgb((i.toFloat() / segments) * 360f, 0.85f, 1.0f)
 
         for (j in 0..sides) {
             val v = (j.toFloat() / sides) * 2f * Math.PI.toFloat()
             val cosV = kotlin.math.cos(v)
             val sinV = kotlin.math.sin(v)
 
-            val px = cx + tubeRadius * (cosV * nx + sinV * bx)
-            val py = cy + tubeRadius * (cosV * ny + sinV * by)
-            val pz = cz + tubeRadius * (cosV * nz + sinV * bz)
+            positions[vIndex * 3]     = cx + tubeRadius * (cosV * nx + sinV * bx)
+            positions[vIndex * 3 + 1] = cy + tubeRadius * (cosV * ny + sinV * by)
+            positions[vIndex * 3 + 2] = cz + tubeRadius * (cosV * nz + sinV * bz)
 
-            val normX = cosV * nx + sinV * bx
-            val normY = cosV * ny + sinV * by
-            val normZ = cosV * nz + sinV * bz
-
-            positions[vIndex * 3] = px
-            positions[vIndex * 3 + 1] = py
-            positions[vIndex * 3 + 2] = pz
-
-            colors[vIndex * 4] = rgb[0]
+            colors[vIndex * 4]     = rgb[0]
             colors[vIndex * 4 + 1] = rgb[1]
             colors[vIndex * 4 + 2] = rgb[2]
             colors[vIndex * 4 + 3] = 1.0f
 
-            normals[vIndex * 3] = normX
-            normals[vIndex * 3 + 1] = normY
-            normals[vIndex * 3 + 2] = normZ
+            normals[vIndex * 3]     = cosV * nx + sinV * bx
+            normals[vIndex * 3 + 1] = cosV * ny + sinV * by
+            normals[vIndex * 3 + 2] = cosV * nz + sinV * bz
 
             vIndex++
         }
@@ -910,23 +803,17 @@ private fun createTorusKnotMeshData(): MeshData {
             val bottomCurrent = ((i + 1) * (sides + 1) + j).toShort()
             val bottomNext = ((i + 1) * (sides + 1) + j + 1).toShort()
 
-            indicesList.add(current)
-            indicesList.add(bottomCurrent)
-            indicesList.add(next)
-
-            indicesList.add(next)
-            indicesList.add(bottomCurrent)
-            indicesList.add(bottomNext)
+            indicesList.add(current); indicesList.add(bottomCurrent); indicesList.add(next)
+            indicesList.add(next); indicesList.add(bottomCurrent); indicesList.add(bottomNext)
         }
     }
 
-    val indices = indicesList.toShortArray()
     return MeshData(
         vertexBuffer = floatBufferOf(positions),
         colorBuffer = floatBufferOf(colors),
         normalBuffer = floatBufferOf(normals),
-        indexBuffer = shortBufferOf(indices),
-        indexCount = indices.size
+        indexBuffer = shortBufferOf(indicesList.toShortArray()),
+        indexCount = indicesList.size
     )
 }
 
@@ -948,27 +835,21 @@ private fun createSphereMeshData(): MeshData {
 
         for (j in 0..slices) {
             val theta = (j.toFloat() / slices) * 2f * Math.PI.toFloat()
-            val sinTheta = kotlin.math.sin(theta)
-            val cosTheta = kotlin.math.cos(theta)
-
-            val nx = sinPhi * cosTheta
+            val nx = sinPhi * kotlin.math.cos(theta)
             val ny = cosPhi
-            val nz = sinPhi * sinTheta
+            val nz = sinPhi * kotlin.math.sin(theta)
 
-            positions[vIndex * 3] = radius * nx
+            positions[vIndex * 3]     = radius * nx
             positions[vIndex * 3 + 1] = radius * ny
             positions[vIndex * 3 + 2] = radius * nz
 
-            normals[vIndex * 3] = nx
+            normals[vIndex * 3]     = nx
             normals[vIndex * 3 + 1] = ny
             normals[vIndex * 3 + 2] = nz
 
-            val r = 0.2f + 0.7f * (nx + 1f) / 2f
-            val g = 0.3f + 0.7f * (ny + 1f) / 2f
-            val b = 0.5f + 0.5f * (nz + 1f) / 2f
-            colors[vIndex * 4] = r
-            colors[vIndex * 4 + 1] = g
-            colors[vIndex * 4 + 2] = b
+            colors[vIndex * 4]     = 0.2f + 0.7f * (nx + 1f) / 2f
+            colors[vIndex * 4 + 1] = 0.3f + 0.7f * (ny + 1f) / 2f
+            colors[vIndex * 4 + 2] = 0.5f + 0.5f * (nz + 1f) / 2f
             colors[vIndex * 4 + 3] = 1.0f
 
             vIndex++
@@ -981,23 +862,17 @@ private fun createSphereMeshData(): MeshData {
             val first = (i * (slices + 1) + j).toShort()
             val second = (first + slices + 1).toShort()
 
-            indicesList.add(first)
-            indicesList.add(second)
-            indicesList.add((first + 1).toShort())
-
-            indicesList.add((first + 1).toShort())
-            indicesList.add(second)
-            indicesList.add((second + 1).toShort())
+            indicesList.add(first); indicesList.add(second); indicesList.add((first + 1).toShort())
+            indicesList.add((first + 1).toShort()); indicesList.add(second); indicesList.add((second + 1).toShort())
         }
     }
 
-    val indices = indicesList.toShortArray()
     return MeshData(
         vertexBuffer = floatBufferOf(positions),
         colorBuffer = floatBufferOf(colors),
         normalBuffer = floatBufferOf(normals),
-        indexBuffer = shortBufferOf(indices),
-        indexCount = indices.size
+        indexBuffer = shortBufferOf(indicesList.toShortArray()),
+        indexCount = indicesList.size
     )
 }
 
@@ -1109,11 +984,7 @@ private fun parseObjString(objText: String): MeshData {
                     val p1 = tempPositions[v1.first]
                     val p2 = tempPositions[v2.first]
 
-                    val autoNorm = if (v0.second in tempNormals.indices) {
-                        tempNormals[v0.second]
-                    } else {
-                        computeNormal(p0, p1, p2)
-                    }
+                    val autoNorm = if (v0.second in tempNormals.indices) tempNormals[v0.second] else computeNormal(p0, p1, p2)
 
                     listOf(p0, p1, p2).forEach { p ->
                         outPositions.add(p[0]); outPositions.add(p[1]); outPositions.add(p[2])
